@@ -40,7 +40,7 @@ const PLAIN = {
   jellyfin: { image: 'jellyfin/jellyfin:latest', vols: [['jellyfin-config', '/config'], ['jellyfin-cache', '/cache']] },
   jellyseerr: { image: 'fallenbagel/jellyseerr:latest', vols: [['jellyseerr-config', '/app/config']] },
   wizarr: { image: 'ghcr.io/wizarrrr/wizarr:latest', vols: [['wizarr-data', '/data/database']] },
-  maintainerr: { image: 'ghcr.io/jorenn92/maintainerr:latest', vols: [['maintainerr-data', '/opt/data']] },
+  maintainerr: { image: 'ghcr.io/maintainerr/maintainerr:latest', vols: [['maintainerr-data', '/opt/data']] },
   beszel: { image: 'henrygd/beszel:latest', vols: [['beszel-data', '/beszel_data']] },
   scrutiny: { image: 'ghcr.io/analogj/scrutiny:master-omnibus', vols: [['scrutiny-config', '/opt/scrutiny/config'], ['scrutiny-influxdb', '/opt/scrutiny/influxdb']] },
   dispatcharr: { image: 'ghcr.io/dispatcharr/dispatcharr:latest', vols: [['dispatcharr-data', '/data']] },
