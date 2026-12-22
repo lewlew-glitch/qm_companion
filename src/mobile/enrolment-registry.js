@@ -4,7 +4,7 @@ import { MAX_SPENT_CAPABILITIES } from './schema.js';
 
 export const ENROLMENT_TTL_MS = 10 * 60 * 1000;
 export const ACCESS_TTL_MS = 15 * 60 * 1000;
-export const REFRESH_ABSOLUTE_MS = 90 * 24 * 60 * 60 * 1000;
+export const REFRESH_ABSOLUTE_MS = 365 * 24 * 60 * 60 * 1000;
 export const REFRESH_IDLE_MS = 30 * 24 * 60 * 60 * 1000;
 export const ACK_RECOVERY_MS = 24 * 60 * 60 * 1000;
 export const SPENT_SKEW_MS = 48 * 60 * 60 * 1000;

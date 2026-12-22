@@ -8,10 +8,12 @@ import { MOBILE_STATE_FILE, loadMobileState, updateMobileState } from './store.j
 import { digestEquals, digestToken, mintToken, parseToken } from './token-family.js';
 import { hasScope } from './scopes.js';
 import { MAX_DEVICE_NAME } from './schema.js';
-import { ACCESS_TTL_MS, REFRESH_IDLE_MS, fail, now } from './enrolment-registry.js';
+import { ACCESS_TTL_MS, ENROLMENT_TTL_MS, REFRESH_ABSOLUTE_MS, REFRESH_IDLE_MS, fail, now } from './enrolment-registry.js';
 import { ALERTS_STATE_FILE, loadAlertsState, removeAlertsDevice, removeAllAlertsDevices } from '../alerts/store.js';
 
 export const LOOKBACK_WINDOW_MS = 5 * 60 * 1000;
+const LEGACY_REFRESH_ABSOLUTE_MS = 90 * 24 * 60 * 60 * 1000;
+const LAST_SEEN_TOUCH_MS = 60 * 1000;
 const ROTATION_ID_RE = /^[A-Za-z0-9_-]{22}$/;
 
 function sealRetry(plain, aad) {
@@ -38,8 +40,16 @@ function retryAad(state, device, rotationRequestId) {
   return `${state.mobileInstallationId}:${device.deviceId}:${rotationRequestId}`;
 }
 
+function effectiveAbsoluteDeadline(device) {
+  const span = device.refreshAbsoluteDeadlineAt - device.createdAt;
+  if (device.revokedAt === null && span >= LEGACY_REFRESH_ABSOLUTE_MS - ENROLMENT_TTL_MS && span <= LEGACY_REFRESH_ABSOLUTE_MS) {
+    return device.createdAt + REFRESH_ABSOLUTE_MS;
+  }
+  return device.refreshAbsoluteDeadlineAt;
+}
+
 function familyExpired(device, at) {
-  return at >= device.refreshAbsoluteDeadlineAt || at >= device.refreshIdleDeadlineAt;
+  return at >= effectiveAbsoluteDeadline(device) || at >= device.refreshIdleDeadlineAt;
 }
 
 // Validate every grant against the certificate leaf declared by the listener.
@@ -139,6 +149,16 @@ export function authenticateAccess(bearer, neededScope) {
   if (at >= device.accessTokenExpiresAt) return fail('token_expired', 'The access token has expired; refresh it.', 401);
   if (familyExpired(device, at)) return fail('repair_required', 'This device must be paired again.', 401);
   if (neededScope !== null && !hasScope(device.scopes, neededScope)) return fail('forbidden', 'This device does not hold that scope.', 403);
+  if (at - device.lastSeenAt >= LAST_SEEN_TOUCH_MS) {
+    try {
+      updateMobileState((s) => {
+        const d = s.devices.find((x) => x.deviceId === device.deviceId);
+        if (d && d.revokedAt === null && at > d.lastSeenAt) d.lastSeenAt = at;
+      });
+    } catch (error) {
+      if (error && error.code === 'QM_MOBILE_STATE_DURABILITY_UNCERTAIN') throw error;
+    }
+  }
   return { ok: true, device: { deviceId: device.deviceId, deviceName: device.deviceName, scopes: device.scopes } };
 }
 
@@ -226,6 +246,7 @@ export function refreshTokens(refreshGrant, rotationRequestId) {
     d.accessTokenDigest = digestToken('qmd', parseToken(accessToken).bytes);
     d.accessTokenExpiresAt = at + ACCESS_TTL_MS;
     d.refreshDigest = digestToken('qmr', parseToken(nextRefresh).bytes);
+    d.refreshAbsoluteDeadlineAt = effectiveAbsoluteDeadline(d);
     d.refreshIdleDeadlineAt = Math.min(at + REFRESH_IDLE_MS, d.refreshAbsoluteDeadlineAt);
     d.tokenFamilyGeneration += 1;
     d.lastSeenAt = at;
@@ -254,7 +275,7 @@ export function listDevices() {
     lastSeenAt: d.lastSeenAt,
     tokenFamilyGeneration: d.tokenFamilyGeneration,
     alertsOn: alerts.has(d.deviceId),
-    refreshAbsoluteDeadlineAt: d.refreshAbsoluteDeadlineAt,
+    refreshAbsoluteDeadlineAt: effectiveAbsoluteDeadline(d),
     refreshIdleDeadlineAt: d.refreshIdleDeadlineAt,
     status: d.revokedAt !== null ? `revoked (${d.revokedReason})` : familyExpired(d, at) ? 'expired' : 'active',
   }));

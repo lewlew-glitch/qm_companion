@@ -135,3 +135,49 @@ test('a family inside both deadlines replays its cached successor', () => {
   poke(deviceId, { refreshIdleDeadlineAt: Date.now() + 1000, refreshAbsoluteDeadlineAt: Date.now() + 1000 });
   assert.deepEqual(devices.refreshTokens(refreshGrant, requestId).body, rotated.body);
 });
+
+test('upgrades an active 90-day pairing to the 365-day ceiling on refresh', () => {
+  const day = 24 * 60 * 60 * 1000;
+  const { deviceId, refreshGrant } = seedDevice('Paired 95 days ago');
+  const pairedAt = Date.now() - 95 * day;
+  poke(deviceId, {
+    createdAt: pairedAt,
+    lastSeenAt: Date.now() - 2 * day,
+    refreshAbsoluteDeadlineAt: pairedAt + 90 * day - 4_000,
+    refreshIdleDeadlineAt: Date.now() + 28 * day,
+  });
+  assert.equal(devices.listDevices().find((d) => d.deviceId === deviceId).status, 'active');
+
+  const rotated = devices.refreshTokens(refreshGrant, rid());
+  assert.equal(rotated.ok, true, JSON.stringify(rotated));
+  assert.equal(rotated.body.refreshAbsoluteDeadlineAt, pairedAt + 365 * day);
+  assert.equal(deviceOf(deviceId).refreshAbsoluteDeadlineAt, pairedAt + 365 * day);
+
+  const yearOld = seedDevice('Paired 366 days ago');
+  const oldCreated = Date.now() - 366 * day;
+  poke(yearOld.deviceId, {
+    createdAt: oldCreated,
+    refreshAbsoluteDeadlineAt: oldCreated + 90 * day,
+    refreshIdleDeadlineAt: Date.now() + 10 * day,
+  });
+  const expired = devices.refreshTokens(yearOld.refreshGrant, rid());
+  assert.equal(expired.code, 'repair_required');
+  assert.equal(deviceOf(yearOld.deviceId).revokedReason, 'expired');
+});
+
+test('touches lastSeenAt on authenticated reads at most once per minute', () => {
+  const { deviceId, refreshGrant } = seedDevice('Daily phone');
+  const rotated = devices.refreshTokens(refreshGrant, rid());
+  assert.equal(rotated.ok, true);
+  const staleSeen = Date.now() - 2 * 60 * 1000;
+  poke(deviceId, { lastSeenAt: staleSeen });
+
+  const first = devices.authenticateAccess(`Bearer ${rotated.body.accessToken}`, 'summary.read');
+  assert.equal(first.ok, true);
+  const touched = deviceOf(deviceId).lastSeenAt;
+  assert.ok(touched > staleSeen);
+
+  poke(deviceId, { lastSeenAt: touched - 10_000 });
+  assert.equal(devices.authenticateAccess(`Bearer ${rotated.body.accessToken}`, 'summary.read').ok, true);
+  assert.equal(deviceOf(deviceId).lastSeenAt, touched - 10_000);
+});
