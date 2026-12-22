@@ -17,7 +17,7 @@ const { selectedPairReadiness, syncPairRouteSummary } = await import('../src/ui/
 const { appRuntime, gridKeyStartsInControl } = await import('../src/ui/runtime.js');
 const { MARKETPLACE_ENTRIES } = await import('../src/marketplace.js');
 const { styles } = await import('../src/ui/styles.js');
-const { FOCUS_FN, I, badge } = await import('../src/ui/bits.js');
+const { FAVICON, FOCUS_FN, I, MARK, badge } = await import('../src/ui/bits.js');
 
 after(() => rmSync(dataDir, { recursive: true, force: true }));
 
@@ -511,6 +511,13 @@ test('identity marks and semantic colours stay solid', () => {
   assert.match(fallback, /<svg/);
   assert.doesNotMatch(fallback, /color-mix|>DO<\/div>/);
   assert.match(product, /class="logo img product"/);
+  assert.match(product, /aria-hidden="true"><svg [^>]*viewBox="79 77 840 840"/);
+  assert.doesNotMatch(product, /logo\.png/);
+  assert.match(MARK, /^<svg [^>]*class="qm-mark"[^>]*role="img" aria-label="Quartermaster">/);
+  assert.equal(FAVICON, '/assets/favicon.png');
+  assert.match(styles, /\.qm-mark \.bird \{ fill: #FFF6DD; \}/);
+  assert.match(styles, /\.light \.qm-mark \.bird, \.logo\.img \.qm-mark \.bird \{ fill: #030323; \}/);
+  assert.doesNotMatch(styles, /\.(?:top-brand|card) \.mark \{[^}]*border-radius/);
   assert.match(I.stack, /class="fill-icon"/);
   assert.match(I.stack, /<rect/);
   assert.doesNotMatch(I.stack, /m12 2 9 5/);

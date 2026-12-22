@@ -95,6 +95,13 @@ test('HTTP gates and pairing handoff fail closed end to end', async (t) => {
   assert.match(setupPage.headers.get('permissions-policy') || '', /camera=\(\)/);
   assert.match(setupPage.headers.get('content-security-policy') || '', /frame-ancestors 'none'/);
 
+  for (const [asset, side] of [['logo.png', 256], ['favicon.png', 64]]) {
+    const image = await fetch(`${origin}/assets/${asset}`);
+    assert.equal(image.status, 200, asset);
+    assert.equal(image.headers.get('content-type'), 'image/png');
+    assert.equal(Buffer.from(await image.arrayBuffer()).readUInt32BE(16), side, asset);
+  }
+
   const confused = await fetch(`${origin}/setup`, { method: 'PUT', headers: form, body: 'password=attacker-password', redirect: 'manual' });
   assert.equal(confused.status, 404, stderr);
 

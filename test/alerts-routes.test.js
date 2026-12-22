@@ -237,3 +237,27 @@ test('intake addresses use the current container published port and safe fallbac
   assert.equal((await alertIntakeAddress({ settings, inspect: async () => null })).baseUrl, 'http://[fd00::1]:8787');
   assert.equal((await alertIntakeAddress({ settings: { ...settings, qmHost: '', bind: '0.0.0.0' } })).baseUrl, null);
 });
+
+test('advertises merge support and validates optional mergeEpisodes and longPressBody rule fields', async (t) => {
+  const base = await start(t);
+  const meta = await (await fetch(`${base}/api/mobile/v1/meta`, { headers: { authorization: `Bearer ${phone.accessToken}` } })).json();
+  assert.ok(meta.capabilities.includes('alerts.merge.v1'));
+  const overview = await call(base);
+  assert.equal(overview.body.mergeSupported, true);
+  const created = await source(base);
+  const mergedRule = {
+    ...created.events.download,
+    body: '{release}',
+    mergeEpisodes: true,
+    longPressBody: '{releases}',
+  };
+  const saved = await call(base, `/sources/${created.id}`, { v: 1, events: { download: mergedRule } });
+  assert.equal(saved.status, 200);
+  assert.deepEqual(saved.body.source.events.download, mergedRule);
+  assert.equal((await call(base, `/sources/${created.id}`, {
+    v: 1, events: { download: { ...mergedRule, mergeEpisodes: 'yes' } },
+  })).status, 400);
+  assert.equal((await call(base, `/sources/${created.id}`, {
+    v: 1, events: { download: { ...mergedRule, longPressBody: 'x'.repeat(501) } },
+  })).status, 400);
+});

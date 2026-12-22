@@ -6,8 +6,11 @@ export const chrome = `/* ---------- shell ---------- */
 .side-menu { min-height: 0; flex: 1; display: flex; flex-direction: column; overflow-y: auto; }
 .side-menu > * { flex-shrink: 0; }
 .top-brand { display: flex; align-items: center; gap: 10px; padding: 2px 10px 16px; }
-.top-brand .mark { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; flex: none; }
-.mark img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.top-brand .mark { width: 30px; height: 30px; flex: none; }
+.qm-mark { width: 100%; height: 100%; }
+/* Cream bird on dark surfaces, navy on light ones and on white logo tiles. */
+.qm-mark .bird { fill: #FFF6DD; }
+.light .qm-mark .bird, .logo.img .qm-mark .bird { fill: #030323; }
 .top-brand .wordmark { display: flex; flex-direction: column; min-width: 0; line-height: 1.15; }
 .top-brand .wordmark b { font-size: 12.5px; font-weight: 600; }
 .top-brand .wordmark small { margin-top: 1px; color: var(--fg-2); font-size: 11px; font-weight: 500; }

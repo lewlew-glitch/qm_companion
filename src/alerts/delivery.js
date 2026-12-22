@@ -34,27 +34,32 @@ function expoCode(value, fallback = 'DeliveryFailed') {
   return typeof value === 'string' && /^[A-Za-z][A-Za-z0-9_]{0,63}$/.test(value) ? value : fallback;
 }
 
-function messageFor(device, { source, parsed, rule, record }, companion) {
+function messageFor(device, { source, parsed, rule, record, delivery }, companion) {
   const data = { alertId: record.id, companion };
+  const target = delivery?.target ?? parsed.data?.target;
   for (const [key, value] of Object.entries({
     kind: parsed.data?.kind,
     sourceServiceId: source?.serviceId,
-    target: parsed.data?.target,
+    target,
     downloadId: parsed.data?.downloadId,
   })) {
     if (value !== null && value !== undefined && value !== '' &&
         (typeof value !== 'object' || Object.keys(value).length > 0)) data[key] = value;
   }
-  return {
+  const message = {
     to: device.expoToken,
-    title: record.title,
-    body: record.body,
+    title: delivery?.title ?? record.title,
+    body: delivery?.body ?? record.body,
     sound: rule.sound ? 'default' : null,
     priority: rule.level === 'passive' ? 'normal' : 'high',
     interruptionLevel: INTERRUPTION_LEVELS[rule.level] || 'active',
     ttl: 86400,
     data,
   };
+  if (delivery?.subtitle) message.subtitle = delivery.subtitle;
+  if (delivery?.collapseId) message.collapseId = delivery.collapseId;
+  if (delivery?.categoryId) message.categoryId = delivery.categoryId;
+  return message;
 }
 
 export function createAlertDelivery({

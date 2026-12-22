@@ -11,8 +11,8 @@ import { config } from '../config.js';
 import { withFileLock } from '../lock.js';
 import { open, seal } from '../secrets.js';
 import {
-  ALERT_RECEIPT_TTL_MS, MAX_ALERT_HISTORY, MAX_ALERT_RECEIPTS, MAX_ALERT_SAMPLES,
-  MAX_ALERTS_STATE_BYTES, validateAlertsState,
+  ALERT_BURST_TTL_MS, ALERT_RECEIPT_TTL_MS, MAX_ALERT_BURST_ITEMS, MAX_ALERT_BURSTS, MAX_ALERT_HISTORY,
+  MAX_ALERT_RECEIPTS, MAX_ALERT_SAMPLES, MAX_ALERTS_STATE_BYTES, validateAlertsState,
 } from './schema.js';
 
 export const ALERTS_STATE_FILE = join(config.dataDir, 'qm-alerts-v1.json');
@@ -153,6 +153,25 @@ function prune(state) {
   if (Array.isArray(state.receipts)) {
     state.receipts = state.receipts.filter((receipt) => !Number.isSafeInteger(receipt?.at) || receipt.at < 0 ||
       receipt.at > Date.now() - ALERT_RECEIPT_TTL_MS).sort((a, b) => b?.at - a?.at).slice(0, MAX_ALERT_RECEIPTS);
+  }
+  if (Object.hasOwn(state, 'bursts') && state.bursts && Object.getPrototypeOf(state.bursts) === Object.prototype) {
+    const cutoff = Date.now() - ALERT_BURST_TTL_MS;
+    const entries = Object.entries(state.bursts)
+      .filter(([key, burst]) => {
+        const sourceId = key.split(':', 1)[0];
+        return (!sourceIds || sourceIds.has(sourceId)) &&
+          (!Number.isSafeInteger(burst?.at) || burst.at < 0 || burst.at > cutoff);
+      })
+      .sort((a, b) => (b[1]?.at ?? 0) - (a[1]?.at ?? 0))
+      .slice(0, MAX_ALERT_BURSTS);
+    const nextBursts = {};
+    for (const [key, burst] of entries) {
+      nextBursts[key] = Array.isArray(burst?.items)
+        ? { ...burst, items: burst.items.slice(-MAX_ALERT_BURST_ITEMS) }
+        : burst;
+    }
+    if (Object.keys(nextBursts).length > 0) state.bursts = nextBursts;
+    else delete state.bursts;
   }
   return state;
 }

@@ -505,7 +505,7 @@ export const auth = `/* ---------- auth ---------- */
 .auth { min-height: 100vh; display: grid; place-items: center; padding: 24px; background: var(--bg); }
 .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 12px 40px rgb(0 0 0 / .3); padding: 38px 36px 28px; width: 100%; max-width: 400px; text-align: center; }
 .light .card { box-shadow: 0 1px 3px rgb(20 24 33 / .08), 0 12px 32px rgb(20 24 33 / .1); }
-.card .mark { width: 58px; height: 58px; border-radius: 50%; margin: 0 auto 12px; overflow: hidden; }
+.card .mark { width: 58px; height: 58px; margin: 0 auto 12px; }
 .card .wm { font-size: 11.5px; color: var(--fg-2); font-weight: 600; margin-bottom: 22px; }
 .card h1 { font-size: 22px; font-weight: 600; letter-spacing: -.01em; margin: 0 0 6px; }
 .card .lead { color: var(--fg-2); font-size: 13px; margin: 0 0 22px; }

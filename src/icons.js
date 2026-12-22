@@ -14,13 +14,18 @@ try {
   // Missing icons fall back to a generated initial.
 }
 
-// App icon for the sidebar, login page, and favicon.
-let logo = null;
-try {
-  logo = readFileSync(join(assets, 'logo.png'));
-} catch {
-  // Pages omit a missing logo.
+// Brand files: the app icon for the Unraid templates, the tab icon and the inline mark.
+function brandFile(name, encoding) {
+  try {
+    return readFileSync(join(assets, name), encoding);
+  } catch {
+    // Pages omit a missing brand file.
+    return null;
+  }
 }
+const logo = brandFile('logo.png');
+const favicon = brandFile('favicon.png');
+const mark = (brandFile('mark.svg', 'utf8') || '').trim();
 
 // Load bundled WOFF2 fonts into memory at boot.
 const fonts = new Map();
@@ -35,6 +40,14 @@ try {
 
 export function getLogo() {
   return logo;
+}
+
+export function getFavicon() {
+  return favicon;
+}
+
+export function getMark() {
+  return mark;
 }
 
 export function getFont(name) {

@@ -16,6 +16,9 @@ function setupTokenField(tokenWasGenerated) {
   </div>`;
 }
 
+// Fixed username for password managers: Safari AutoFill only saves and fills a password that has one.
+const USERNAME_FIELD = '<input class="sr-only" id="username" name="username" type="text" value="admin" autocomplete="username" tabindex="-1" aria-hidden="true" readonly>';
+
 // Format the remaining lockout time.
 export function lockWait(ms) {
   const seconds = Math.ceil(Math.max(0, Number(ms) || 0) / 1000);
@@ -42,6 +45,7 @@ function authCard(kind, error, formToken = '', { tokenWasGenerated = true, locke
   ${locked ? lockedNotice(lockedForMs) : error ? `<div class="err">${escapeHtml(error)}</div>` : ''}
   ${setup ? setupTokenField(tokenWasGenerated) : ''}
   ${setup ? '' : `<input type="hidden" name="formToken" value="${escapeHtml(formToken)}">`}
+  ${USERNAME_FIELD}
   <div class="field">
     <label for="pw">${setup ? 'New password' : 'Password'}</label>
     <input id="pw" name="password" type="password" placeholder="${setup ? 'At least 10 characters' : locked ? 'Locked for now' : 'Enter your password'}"

@@ -19,6 +19,11 @@ const DEFAULT_EVENTS = Object.freeze({
   custom: Object.freeze(['message']),
 });
 const RULE_KEYS = Object.freeze(['on', 'title', 'body', 'when', 'level', 'sound', 'historyOnly', 'throttleMinutes']);
+const OPTIONAL_RULE_KEYS = Object.freeze(['mergeEpisodes', 'longPressBody']);
+const ALLOWED_RULE_KEYS = new Set([...RULE_KEYS, ...OPTIONAL_RULE_KEYS]);
+const BASE_STATE_KEYS = Object.freeze(['sources', 'devices', 'history', 'samples', 'throttle', 'receipts']);
+const BURST_STATE_KEYS = Object.freeze([...BASE_STATE_KEYS, 'bursts']);
+const BURST_EVENTS = Object.freeze(['grab', 'download']);
 const LEVELS = Object.freeze(['active', 'passive', 'timeSensitive']);
 const CONDITION_OPS = Object.freeze(['is', 'isNot', 'contains', 'notContains', 'atLeast', 'atMost']);
 const OUTCOMES = Object.freeze(['filtered', 'throttled', 'historyOnly', 'noDevices', 'sent', 'failed']);
@@ -34,8 +39,11 @@ export const MAX_ALERT_SOURCES = 64;
 export const MAX_ALERT_HISTORY = 500;
 export const MAX_ALERT_SAMPLES = 5;
 export const MAX_ALERT_RECEIPTS = 1000;
+export const MAX_ALERT_BURSTS = 128;
+export const MAX_ALERT_BURST_ITEMS = 32;
 export const MAX_ALERTS_STATE_BYTES = 16 * 1024 * 1024;
 export const ALERT_RECEIPT_TTL_MS = 24 * 60 * 60 * 1000;
+export const ALERT_BURST_TTL_MS = 30 * 60 * 1000;
 
 function plain(value) {
   return !!value && Object.getPrototypeOf(value) === Object.prototype;
@@ -62,7 +70,16 @@ function optionalTime(value) {
 }
 
 function validRule(rule) {
-  return exact(rule, RULE_KEYS) && typeof rule.on === 'boolean' &&
+  if (!plain(rule)) return false;
+  const keys = Object.keys(rule);
+  if (!RULE_KEYS.every((key) => Object.hasOwn(rule, key)) || !keys.every((key) => ALLOWED_RULE_KEYS.has(key))) {
+    return false;
+  }
+  if (Object.hasOwn(rule, 'mergeEpisodes') && typeof rule.mergeEpisodes !== 'boolean') return false;
+  if (Object.hasOwn(rule, 'longPressBody') && !(rule.longPressBody === null || text(rule.longPressBody, 0, 500))) {
+    return false;
+  }
+  return typeof rule.on === 'boolean' &&
     (rule.title === null || text(rule.title, 0, 500)) && (rule.body === null || text(rule.body, 0, 500)) &&
     Array.isArray(rule.when) && rule.when.length <= 3 && rule.when.every((condition) =>
       exact(condition, ['field', 'op', 'value']) && text(condition.field, 0, 32) &&
@@ -125,8 +142,14 @@ function invalid(message) {
   return { ok: false, code: 'QM_ALERTS_STATE_INVALID', message, status: 503 };
 }
 
+function validBurstItem(item) {
+  return exact(item, ['key', 'count', 'episode', 'release', 'name']) &&
+    text(item.key, 1, 200) && Number.isInteger(item.count) && item.count >= 1 && item.count <= 500 &&
+    text(item.episode, 0, 32) && text(item.release, 0, 300) && text(item.name, 0, 200);
+}
+
 export function validateAlertsState(state) {
-  if (!exact(state, ['sources', 'devices', 'history', 'samples', 'throttle', 'receipts'])) {
+  if (!exact(state, BASE_STATE_KEYS) && !exact(state, BURST_STATE_KEYS)) {
     return invalid('Alerts state has unexpected fields');
   }
   if (!Array.isArray(state.sources) || state.sources.length > MAX_ALERT_SOURCES ||
@@ -160,6 +183,25 @@ export function validateAlertsState(state) {
       !state.receipts.every((receipt) => exact(receipt, ['id', 'deviceId', 'at']) &&
         text(receipt.id, 1) && text(receipt.deviceId, 1) && time(receipt.at)) || !unique(state.receipts, 'id')) {
     return invalid('Alert receipts are invalid');
+  }
+  if (Object.hasOwn(state, 'bursts')) {
+    if (!plain(state.bursts)) return invalid('Alert bursts are invalid');
+    const entries = Object.entries(state.bursts);
+    if (entries.length > MAX_ALERT_BURSTS) return invalid('Alert bursts are invalid');
+    for (const [key, burst] of entries) {
+      const first = key.indexOf(':');
+      const second = first < 0 ? -1 : key.indexOf(':', first + 1);
+      const sourceId = first < 0 ? '' : key.slice(0, first);
+      const event = second < 0 ? '' : key.slice(first + 1, second);
+      const seriesKey = second < 0 ? '' : key.slice(second + 1);
+      const source = state.sources.find((entry) => entry.id === sourceId);
+      if (!source || source.kind !== 'sonarr' || !BURST_EVENTS.includes(event) || !text(seriesKey, 1, 80) ||
+          !exact(burst, ['at', 'items']) || !time(burst.at) || !Array.isArray(burst.items) ||
+          burst.items.length < 1 || burst.items.length > MAX_ALERT_BURST_ITEMS ||
+          !burst.items.every(validBurstItem) || !unique(burst.items, 'key')) {
+        return invalid('Alert bursts are invalid');
+      }
+    }
   }
   return { ok: true };
 }

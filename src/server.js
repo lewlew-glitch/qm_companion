@@ -49,7 +49,7 @@ import { pairLoadingPage } from './ui/pages/pair-loading.js';
 import { deployStack, composeSkeleton } from './compose.js';
 import { lintCompose } from './lint.js';
 import { basename, dirname } from 'node:path';
-import { getIcon, getLogo, getFont } from './icons.js';
+import { getIcon, getLogo, getFavicon, getFont } from './icons.js';
 import {
   parseCookies,
   cookie,
@@ -1278,9 +1278,9 @@ async function route(req, res, panel = {}) {
   // Public health endpoint.
   if (path === '/healthz') return send(res, 200, 'ok');
   if (path === '/assets/app.css') return send(res, 200, styles, { 'content-type': 'text/css; charset=utf-8' });
-  if (path === '/assets/logo.png') {
-    const logo = getLogo();
-    if (logo) return send(res, 200, logo, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' });
+  if (path === '/assets/logo.png' || path === '/assets/favicon.png') {
+    const image = path === '/assets/logo.png' ? getLogo() : getFavicon();
+    if (image) return send(res, 200, image, { 'content-type': 'image/png', 'cache-control': 'public, max-age=86400' });
     return send(res, 404, 'not found');
   }
   if (path.startsWith('/assets/icons/')) {

@@ -14,7 +14,6 @@ export const tables = `/* ---------- table ---------- */
 .logo.generic { background: var(--logo-bg, var(--faint)); color: #FFF; }
 .logo.generic.template { background: var(--accent); }
 .logo.generic svg { width: 15px; height: 15px; stroke: currentColor; }
-.logo.product img { border-radius: 50%; }
 .fill-icon { fill: currentColor; stroke: none !important; }
 .svc { font-weight: 500; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .svc small { display: block; color: var(--faint); font-weight: 400; font-size: 11px; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

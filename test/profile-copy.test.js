@@ -78,6 +78,8 @@ test('renders a caller-supplied bearer allowlist', () => {
 test('renders setup-token location guidance', () => {
   const generated = setupPage(null, true);
   assert.ok(generated.includes('docker logs qm-companion'), 'names the command that reads it back');
+  assert.match(generated, /<div class="mark"><svg [^>]*aria-label="Quartermaster"/);
+  assert.match(generated, /<link rel="icon" href="\/assets\/favicon\.png">/);
 
   const configured = setupPage(null, false);
   assert.ok(configured.includes('SETUP_TOKEN you set in your compose file or .env'), 'points at where it was set');
@@ -101,4 +103,14 @@ test('renders lockout duration and disables sign-in', () => {
   assert.equal(lockWait(61_000), '2 minutes');
   assert.equal(lockWait(60_000), '1 minute');
   assert.equal(lockWait(15 * 60 * 1000), '15 minutes');
+});
+
+test('gives password managers a username on sign-in and setup', () => {
+  for (const html of [loginPage(null, 'form-token'), setupPage(null, true), setupPage(null, false)]) {
+    assert.match(html, /<input[^>]*name="username"[^>]*value="admin"[^>]*autocomplete="username"/u);
+    assert.ok(html.indexOf('name="username"') < html.indexOf('name="password"'), 'the username comes before the password');
+    assert.doesNotMatch(html, /name="username"[^>]*disabled/u, 'a disabled field is never saved');
+  }
+  const locked = loginPage(null, 'form-token', 60_000);
+  assert.match(locked, /name="username"[^>]*autocomplete="username"/u, 'still there while sign-in is locked');
 });

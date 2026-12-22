@@ -3,7 +3,7 @@
 import { escapeHtml } from '../http.js';
 import { config } from '../config.js';
 import { pairingCredentialState, schemeFor } from '../kinds.js';
-import { hasIcon } from '../icons.js';
+import { hasIcon, getMark } from '../icons.js';
 import { cachedInfo } from '../docker.js';
 import { getPrefs } from '../store.js';
 
@@ -236,7 +236,7 @@ export function badge(kind, text, fallback = 'service') {
   }
   const name = String(text || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   if (!kind && ['qm-companion', 'qm-socket-proxy'].includes(name)) {
-    return '<div class="logo img product"><img src="/assets/logo.png" alt="" loading="lazy"></div>';
+    return `<div class="logo img product" aria-hidden="true">${getMark()}</div>`;
   }
   const c = brand(kind);
   const variant = fallback === 'template' ? ' template' : '';
@@ -271,9 +271,9 @@ export function jsafe(v) {
   return JSON.stringify(v).replace(/</g, '\\u003c');
 }
 
-// Local app icon used for the tab and brand marks.
-export const FAVICON = '/assets/logo.png';
-export const MARK = '<img src="/assets/logo.png" alt="Quartermaster">';
+// Tab icon, and the brand mark drawn inline so its bird follows the theme.
+export const FAVICON = '/assets/favicon.png';
+export const MARK = getMark();
 
 export function credentialTag(d, context = 'dashboard') {
   const status = d.credentialState || (d.hasKey === true ? 'included' : pairingCredentialState(d.kind, d.apiKey, d.credentialConflict));

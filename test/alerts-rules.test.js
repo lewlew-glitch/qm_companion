@@ -195,3 +195,55 @@ test('both custom and standard wording stay within the delivery limits', () => {
     assert.equal(record.body, `${'x'.repeat(999)}…`);
   }
 });
+
+test('merges episode bursts in place and expands the full release list on long press', () => {
+  const bursts = {};
+  const sonarr = {
+    id: 'src_sonarr123456789012',
+    kind: 'sonarr',
+    events: {
+      download: {
+        on: true, title: null, body: '{release}', longPressBody: null, mergeEpisodes: true,
+        when: [], level: 'active', sound: true, historyOnly: false, throttleMinutes: 0,
+      },
+    },
+  };
+  const ep = (num, rel) => ({
+    event: 'download',
+    title: 'Download complete',
+    body: `Slow Horses S04E0${num} has finished downloading`,
+    fields: { ...fields, episode: `S04E0${num}`, release: rel, name: `Slow Horses S04E0${num}` },
+    data: { kind: 'download', target: { service: 'sonarr', id: 12, tvdbId: 372264, season: 4, episode: num } },
+  });
+
+  const first = evaluateAlert(sonarr, ep(1, 'Slow.Horses.S04E01.2160p-FLUX'), { now: 1_000, throttle: {}, bursts, hasDevices: true });
+  assert.equal(first.send, true);
+  assert.equal(first.record.body, 'Slow.Horses.S04E01.2160p-FLUX');
+  assert.match(first.delivery.collapseId, /^qm-[A-Za-z0-9_-]{32}$/);
+  assert.equal(first.delivery.categoryId, 'qm.alert.detail');
+
+  const second = evaluateAlert(sonarr, ep(2, 'Slow.Horses.S04E02.2160p-FLUX'), { now: 4_000, throttle: {}, bursts, hasDevices: true });
+  assert.equal(second.send, true);
+  assert.equal(second.delivery.collapseId, first.delivery.collapseId);
+  assert.equal(second.delivery.title, 'Slow Horses');
+  assert.equal(second.delivery.subtitle, '2 episodes downloaded');
+  assert.equal(second.delivery.body, '• Slow.Horses.S04E01.2160p-FLUX\n• Slow.Horses.S04E02.2160p-FLUX');
+  assert.deepEqual(second.delivery.target, { service: 'sonarr', id: 12, tvdbId: 372264 });
+
+  // After the 30-minute window expires, a fresh episode starts a new single-episode alert.
+  const later = evaluateAlert(sonarr, ep(3, 'Slow.Horses.S04E03.2160p-FLUX'), { now: 4_000 + 30 * 60_000, throttle: {}, bursts, hasDevices: true });
+  assert.equal(later.record.body, 'Slow.Horses.S04E03.2160p-FLUX');
+  assert.equal(later.delivery.subtitle, undefined);
+});
+
+test('supports custom long-press details separately from the compact notification message', () => {
+  const out = evaluate({
+    body: '{release}',
+    longPressBody: '{series} {episode}\nQuality: {quality}',
+  }, {}, event({ fields: { ...fields, release: 'Slow.Horses.S04E02.2160p-FLUX' } }));
+  assert.equal(out.send, true);
+  assert.equal(out.record.body, 'Slow.Horses.S04E02.2160p-FLUX');
+  assert.equal(out.delivery.subtitle, 'Slow.Horses.S04E02.2160p-FLUX');
+  assert.equal(out.delivery.body, 'Slow Horses S04E02\nQuality: WEBDL-2160p');
+  assert.equal(out.delivery.categoryId, 'qm.alert.detail');
+});

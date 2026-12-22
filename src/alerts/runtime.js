@@ -18,9 +18,25 @@ export function prepareAlert(sourceId, parsed) {
     }
     source.lastEventAt = at;
     state.samples[sourceId] = [{ at, event: parsed.event, fields: parsed.fields, title: parsed.title, body: parsed.body }, ...(state.samples[sourceId] || [])].slice(0, 5);
-    const result = evaluateAlert(source, parsed, { now: at, throttle: state.throttle, hasDevices: state.devices.length > 0 });
+    const bursts = state.bursts && Object.getPrototypeOf(state.bursts) === Object.prototype ? state.bursts : {};
+    const result = evaluateAlert(source, parsed, {
+      now: at,
+      throttle: state.throttle,
+      bursts,
+      hasDevices: state.devices.length > 0,
+    });
+    if (Object.keys(bursts).length > 0) state.bursts = bursts;
+    else delete state.bursts;
     if (result.record) state.history.unshift(result.record);
-    if (result.send) pending = { source: structuredClone(source), parsed, rule: structuredClone(source.events[parsed.event]), record: result.record };
+    if (result.send) {
+      pending = {
+        source: structuredClone(source),
+        parsed,
+        rule: structuredClone(source.events[parsed.event]),
+        record: result.record,
+        ...(result.delivery ? { delivery: result.delivery } : {}),
+      };
+    }
   });
   return pending;
 }

@@ -127,7 +127,7 @@ async function handleRefresh(req, res, ip) {
 }
 
 /** Advertise optional route capabilities for client-side feature gating. */
-export const MOBILE_CAPABILITIES = Object.freeze(['containers.detail', 'alerts.v1']);
+export const MOBILE_CAPABILITIES = Object.freeze(['containers.detail', 'alerts.v1', 'alerts.merge.v1']);
 
 const READ_ROUTES = {
   '/api/mobile/v1/summary': { scope: 'summary.read', load: () => summaryDto() },

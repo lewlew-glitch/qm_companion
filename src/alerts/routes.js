@@ -65,7 +65,7 @@ export function createAlertsRouter({ address = alertIntakeAddress, deliver = del
         const current = loadAlertsState();
         const device = current.devices.find((item) => item.deviceId === deviceId);
         return json(res, 200, {
-          v: 1, enabled: config.alertsEnabled, intake,
+          v: 1, enabled: config.alertsEnabled, mergeSupported: true, intake,
           device: { registered: Boolean(device), lastSentAt: device?.lastSentAt ?? null, lastResult: device?.lastResult ?? null },
           sources: current.sources.map((source) => sourceView(source, intake.baseUrl)),
         });

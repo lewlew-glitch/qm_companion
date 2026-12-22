@@ -351,3 +351,26 @@ test('logs only a sanitised status or code at most once per minute', async (t) =
   }
   assert.deepEqual(h.logs, ['  alerts: delivery failed (DeliveryFailed)\n', '  alerts: delivery failed (DeliveryFailed)\n']);
 });
+
+test('forwards collapseId, subtitle, categoryId and merged series target to Expo Push', async (t) => {
+  const h = await fixture(t);
+  const res = await h.deliverAlert({
+    ...INPUT,
+    delivery: {
+      title: 'Slow Horses',
+      subtitle: '3 episodes downloaded',
+      body: '• Ep 1\n• Ep 2\n• Ep 3',
+      collapseId: 'qm-burst-slow-horses',
+      categoryId: 'qm.alert.detail',
+      target: { service: 'sonarr', id: 4 },
+    },
+  });
+  assert.deepEqual(res, { ok: true });
+  const sent = h.requests[0].body[0];
+  assert.equal(sent.title, 'Slow Horses');
+  assert.equal(sent.subtitle, '3 episodes downloaded');
+  assert.equal(sent.body, '• Ep 1\n• Ep 2\n• Ep 3');
+  assert.equal(sent.collapseId, 'qm-burst-slow-horses');
+  assert.equal(sent.categoryId, 'qm.alert.detail');
+  assert.deepEqual(sent.data.target, { service: 'sonarr', id: 4 });
+});
